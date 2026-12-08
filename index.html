@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Partners Compensations</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#fff7e6;color:#003366}
+.card{max-width:380px;margin:12vh auto;background:#fff;padding:28px;border-radius:14px;box-shadow:0 8px 30px #0002}
+h1,h2{margin:0 0 16px}
+input,select,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #9ab;width:100%;margin-bottom:10px}
+button{background:#003366;color:#fff;border:0;cursor:pointer}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:#fff;box-shadow:0 2px 10px #0001}
+header button{width:auto;margin:0}
+.bar{display:flex;gap:10px;padding:16px 24px}
+.bar input,.bar select{margin:0;max-width:260px}
+#list{padding:0 24px 24px}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;background:#fff;padding:14px 18px;border-radius:10px;margin-bottom:10px;border-left:5px solid #003366}
+.id{color:#1a4f8b}
+.err{color:#b71c1c;min-height:20px}
+@media(max-width:600px){.row{grid-template-columns:1fr}.bar{flex-direction:column}.bar input,.bar select{max-width:none}}
+</style>
+</head>
+<body>
+<div id="login" class="card">
+<h1>Partners Compensations</h1>
+<input id="email" type="email" placeholder="Email">
+<input id="pass" type="password" placeholder="Password">
+<button id="loginBtn">Sign in</button>
+<div id="err" class="err"></div>
+</div>
+<div id="app" hidden>
+<header><h2 style="margin:0">Pending Claims</h2><span><span id="who"></span> <button id="logout">Sign out</button></span></header>
+<div class="bar">
+<input id="q" placeholder="Search by Order ID...">
+<select id="plat"></select>
+</div>
+<div id="err2" class="err"></div>
+<div id="list"></div>
+</div>
+<script>
+const db=supabase.createClient("https://zeqqmxxdsxmgwcdtdvag.supabase.co","sb_publishable_fW_jBMSoP9mdA8wxUNCSiA_V-jCdUAI");
+const $=id=>document.getElementById(id);
+let rows=[];
+async function show(){
+const {data:{session}}=await db.auth.getSession();
+$('login').hidden=!!session;
+$('app').hidden=!session;
+if(session){$('who').textContent=session.user.email;load();}
+}
+$('loginBtn').onclick=async()=>{
+const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+$('err').textContent=error?error.message:'';
+if(!error)show();
+};
+$('logout').onclick=async()=>{await db.auth.signOut();show();};
+async function load(){
+const {data,error}=await db.from('claims').select('*, stores(code)').eq('status','Pending').order('order_date',{ascending:false});
+if(error){$('err2').textContent=error.message;return;}
+rows=data;
+const plats=[...new Set(rows.map(r=>r.platform))];
+$('plat').innerHTML='<option value="">All platforms</option>'+plats.map(p=>'<option>'+p+'</option>').join('');
+draw();
+}
+function draw(){
+const p=$('plat').value,q=$('q').value.trim();
+const f=rows.filter(r=>(!p||r.platform===p)&&r.order_id.startsWith(q));
+$('list').innerHTML=f.map(r=>'<div class="row"><div><b>'+r.stores.code+'</b><br><span class="id">'+r.order_id+'</span></div><div>'+r.platform+'<br>'+(r.reason||'')+'</div><div>Claim: '+r.claim_amount+'</div></div>').join('')||'<p>No pending claims</p>';
+}
+$('plat').onchange=draw;
+$('q').oninput=draw;
+show();
+</script>
+</body>
+</html>
